@@ -70,6 +70,19 @@ const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      sessionStorage.removeItem(AUTH_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+      setUser(null);
+    };
+
+    window.addEventListener("autocare:unauthorized", handleUnauthorized);
+    return () => {
+      window.removeEventListener("autocare:unauthorized", handleUnauthorized);
+    };
+  }, []);
+
   // Login
   const login = async ({ email, password }) => {
     if (!email?.trim() || !password) {

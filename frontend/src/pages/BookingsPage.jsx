@@ -7,9 +7,9 @@ import BookingsTable from "../components/bookings/BookingsTable";
 import AddBookingModal from "../components/bookings/AddBookingModal";
 import RejectBookingModal from "../components/bookings/RejectBookingModal";
 import AssignBookingModal from "../components/bookings/AssignBookingModal";
+import ConfirmModal from "../components/ui/ConfirmModal";
 
 import Button from "../components/ui/Button";
-import ConfirmModal from "../components/ui/ConfirmModal";
 
 import useBookings from "../hooks/bookings/useBookings";
 
@@ -145,32 +145,6 @@ const BookingsPage = () => {
     handleConfirmDeleteBooking,
     handleCloseDeleteModal,
   } = useBookings();
-
-  const tabClass = (section) => `
-    whitespace-nowrap
-    rounded-xl
-    px-5 py-2.5
-    text-sm
-    font-semibold
-    transition
-
-    ${
-      activeSection === section
-        ? `
-          bg-slate-900
-          text-white
-          dark:bg-white
-          dark:text-slate-900
-        `
-        : `
-          text-slate-500
-          hover:bg-slate-100
-          dark:text-slate-400
-          dark:hover:bg-slate-800
-        `
-    }
-  `;
-
   return (
     <div>
       <div
@@ -263,7 +237,9 @@ const BookingsPage = () => {
             <BookingSearch
               value={search}
               onChange={setSearch}
-              placeholder="Search by booking, customer, vehicle..."
+              placeholder="
+                Search by booking, customer, vehicle...
+              "
             />
 
             <BookingSort
@@ -292,20 +268,20 @@ const BookingsPage = () => {
           </div>
         </div>
       )}
-
-      {/* Section Tabs */}
-
       <div
         className="
           mt-6
+          flex
+          items-center
+          gap-2
+          overflow-x-auto
           rounded-2xl
           border border-slate-200
           bg-white
-          p-4
+          p-2
           shadow-sm
           dark:border-slate-700
           dark:bg-slate-900
-          sm:p-5
         "
       >
         {/* All */}
@@ -313,7 +289,30 @@ const BookingsPage = () => {
         <button
           type="button"
           onClick={() => handleSectionChange("all")}
-          className={tabClass("all")}
+          className={`
+            whitespace-nowrap
+            rounded-xl
+            px-5 py-2.5
+            text-sm
+            font-semibold
+            transition
+
+            ${
+              activeSection === "all"
+                ? `
+                  bg-slate-900
+                  text-white
+                  dark:bg-white
+                  dark:text-slate-900
+                `
+                : `
+                  text-slate-500
+                  hover:bg-slate-100
+                  dark:text-slate-400
+                  dark:hover:bg-slate-800
+                `
+            }
+          `}
         >
           All Bookings
           <span className="ml-2 opacity-70">({totalItems})</span>
@@ -324,7 +323,30 @@ const BookingsPage = () => {
         <button
           type="button"
           onClick={() => handleSectionChange("pending")}
-          className={tabClass("pending")}
+          className={`
+            whitespace-nowrap
+            rounded-xl
+            px-5 py-2.5
+            text-sm
+            font-semibold
+            transition
+
+            ${
+              activeSection === "pending"
+                ? `
+                  bg-slate-900
+                  text-white
+                  dark:bg-white
+                  dark:text-slate-900
+                `
+                : `
+                  text-slate-500
+                  hover:bg-slate-100
+                  dark:text-slate-400
+                  dark:hover:bg-slate-800
+                `
+            }
+          `}
         >
           Pending Assignments
           <span className="ml-2 opacity-70">({pendingCount})</span>
@@ -335,26 +357,68 @@ const BookingsPage = () => {
         <button
           type="button"
           onClick={() => handleSectionChange("active")}
-          className={tabClass("active")}
+          className={`
+            whitespace-nowrap
+            rounded-xl
+            px-5 py-2.5
+            text-sm
+            font-semibold
+            transition
+
+            ${
+              activeSection === "active"
+                ? `
+                  bg-slate-900
+                  text-white
+                  dark:bg-white
+                  dark:text-slate-900
+                `
+                : `
+                  text-slate-500
+                  hover:bg-slate-100
+                  dark:text-slate-400
+                  dark:hover:bg-slate-800
+                `
+            }
+          `}
         >
           Active Bookings
           <span className="ml-2 opacity-70">({activeCount})</span>
         </button>
-
         {/* Unpaid */}
 
         <button
           type="button"
           onClick={() => handleSectionChange("unpaid")}
-          className={tabClass("unpaid")}
+          className={`
+    whitespace-nowrap
+    rounded-xl
+    px-5 py-2.5
+    text-sm
+    font-semibold
+    transition
+
+    ${
+      activeSection === "unpaid"
+        ? `
+          bg-slate-900
+          text-white
+          dark:bg-white
+          dark:text-slate-900
+        `
+        : `
+          text-slate-500
+          hover:bg-slate-100
+          dark:text-slate-400
+          dark:hover:bg-slate-800
+        `
+    }
+  `}
         >
           Unpaid Bookings
           <span className="ml-2 opacity-70">({unpaidCount})</span>
         </button>
       </div>
-
-      {/* Section Heading */}
-
       <div
         className="
           mt-5
@@ -401,10 +465,22 @@ const BookingsPage = () => {
               "Cash bookings waiting for payment confirmation."}
           </p>
         </div>
+
+        <span
+          className="
+            rounded-full
+            bg-slate-100
+            px-3 py-1
+            text-xs
+            font-semibold
+            text-slate-600
+            dark:bg-slate-800
+            dark:text-slate-300
+          "
+        >
+          {sectionTotalItems} bookings
+        </span>
       </div>
-
-      {/* Table */}
-
       <div className="mt-4">
         <BookingsTable
           bookings={sectionBookings}
@@ -427,7 +503,6 @@ const BookingsPage = () => {
           markingAsPaid={markingAsPaid}
         />
       </div>
-
       <div
         className="
           mt-4
@@ -443,7 +518,6 @@ const BookingsPage = () => {
 
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
       </div>
-
       <AddBookingModal
         isOpen={isAddBookingOpen}
         onClose={closeAddBooking}
@@ -477,7 +551,6 @@ const BookingsPage = () => {
         onBookingTimeChange={handleBookingTimeChange}
         onAmountChange={handleAmountChange}
       />
-
       <AssignBookingModal
         isOpen={isAssignBookingOpen}
         onClose={handleCloseAssignModal}
@@ -488,7 +561,6 @@ const BookingsPage = () => {
         onMechanicSelect={handleMechanicChange}
         onAssign={(_, mechanicId) => handleAssignMechanic(mechanicId)}
       />
-
       <RejectBookingModal
         isOpen={isRejectBookingOpen}
         onClose={handleCloseRejectModal}
@@ -498,7 +570,6 @@ const BookingsPage = () => {
         onReasonChange={handleRejectReasonChange}
         onReject={handleConfirmReject}
       />
-
       <ConfirmModal
         isOpen={Boolean(deleteBookingTarget)}
         onClose={handleCloseDeleteModal}

@@ -62,25 +62,27 @@ const TableHeader = () => {
           dark:bg-slate-800/70
         "
       >
-        {TABLE_HEADINGS.map((heading) => (
-          <th
-            key={heading}
-            className="
-              whitespace-nowrap
-              px-5 py-3.5
-              text-left
-              text-[11px]
-              font-semibold
-              uppercase
-              tracking-wider
-              text-slate-500
-              dark:text-slate-400
-              sm:px-6
-            "
-          >
-            {heading}
-          </th>
-        ))}
+        {TABLE_HEADINGS.map(
+          (heading) => (
+            <th
+              key={heading}
+              className="
+                whitespace-nowrap
+                px-5 py-3.5
+                text-left
+                text-[11px]
+                font-semibold
+                uppercase
+                tracking-wider
+                text-slate-500
+                dark:text-slate-400
+                sm:px-6
+              "
+            >
+              {heading}
+            </th>
+          )
+        )}
       </tr>
     </thead>
   );
@@ -191,7 +193,6 @@ const BookingsTable = ({
 
     return "There are no bookings matching your current search or filters.";
   };
-
   // Render
   return (
     <>
@@ -240,7 +241,8 @@ const BookingsTable = ({
               sm:text-sm
             "
           >
-            Monitor and manage vehicle service bookings.
+            Monitor and manage vehicle
+            service bookings.
           </p>
         </div>
 
@@ -285,7 +287,12 @@ const BookingsTable = ({
         {!loading && !error && bookings.length > 0 && (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1100px]">
+              <table
+                className="
+                    w-full
+                    min-w-[1100px]
+                  "
+              >
                 <TableHeader />
 
                 <tbody>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import { toast } from "react-toastify";
 
 import bookingApi from "../../api/bookingApi";
@@ -241,7 +241,27 @@ const useCustomerBooking = ({
     });
   }, []);
 
+  const idempotencyKeyRef = useRef(null);
+
+  const getOrCreateIdempotencyKey = () => {
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `bk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    return idempotencyKeyRef.current;
+  };
+
+  const resetIdempotencyKey = () => {
+    idempotencyKeyRef.current = null;
+  };
+
   const createCustomerBooking = useCallback(async () => {
+    if (submitting) {
+      return null;
+    }
+
     if (!selectedService?.id) {
       const message = "Please select a service.";
 
@@ -303,18 +323,24 @@ const useCustomerBooking = ({
           bookingTime.length === 5 ? `${bookingTime}:00` : bookingTime,
       };
 
-      const response = await bookingApi.createCustomerBooking(bookingData);
+      const idempotencyKey = getOrCreateIdempotencyKey();
+      const response = await bookingApi.createCustomerBooking(
+        bookingData,
+        idempotencyKey,
+      );
 
       dispatch({
         type: CUSTOMER_BOOKING_ACTIONS.CREATE_SUCCESS,
         payload: response,
       });
 
+      resetIdempotencyKey();
       return response;
     } catch (error) {
       console.error("Unable to create booking:", error);
 
       const message =
+        error?.userMessage ||
         error?.response?.data?.message ||
         error?.message ||
         "Unable to create booking.";
@@ -328,7 +354,7 @@ const useCustomerBooking = ({
 
       return null;
     }
-  }, [selectedService, selectedVehicle, bookingDate, bookingTime]);
+  }, [submitting, selectedService, selectedVehicle, bookingDate, bookingTime]);
 
   const refresh = useCallback(() => {
     return loadBookings(currentPage);
@@ -353,6 +379,7 @@ const useCustomerBooking = ({
   }, []);
 
   const resetCreateForm = useCallback(() => {
+    resetIdempotencyKey();
     dispatch({
       type: CUSTOMER_BOOKING_ACTIONS.RESET_CREATE_FORM,
     });

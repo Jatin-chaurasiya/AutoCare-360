@@ -3,6 +3,7 @@ import {
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 
 import useCustomerBooking from "../hooks/bookings/useCustomerBooking";
@@ -24,6 +25,7 @@ const CustomerBookingsPage = () => {
     handlePageChange,
     getBookingById,
     resetSelectedBooking,
+    refresh,
   } = useCustomerBooking();
 
   const handleViewDetails = async (bookingId) => {
@@ -39,7 +41,7 @@ const CustomerBookingsPage = () => {
   return (
     <div className="min-h-full bg-slate-50 p-4 dark:bg-slate-900 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl">
-        <div className="mb-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
               <CalendarCheck size={22} />
@@ -55,6 +57,16 @@ const CustomerBookingsPage = () => {
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+            Refresh
+          </button>
         </div>
 
         {loading && (

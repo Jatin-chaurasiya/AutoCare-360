@@ -33,9 +33,13 @@ const RegisterForm = ({
     useState(false);
 
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (loading || submitting) {
+      return;
+    }
 
     setError("");
 
@@ -64,6 +68,7 @@ const RegisterForm = ({
     }
 
     try {
+      setSubmitting(true);
       await onSubmit({
         name: name.trim(),
         email: email.trim(),
@@ -72,14 +77,19 @@ const RegisterForm = ({
         password,
       });
 
-      toast.success("Registered successfully!");
+      toast.success(
+        "Registered successfully! A welcome email has been sent to your email address."
+      );
 
     } catch (err) {
       setError(
+        err?.userMessage ||
         err?.response?.data?.message ||
         err?.message ||
         "Unable to create account."
       );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -290,7 +300,8 @@ const RegisterForm = ({
         type="submit"
         variant="primary"
         size="lg"
-        loading={loading}
+        loading={loading || submitting}
+        disabled={loading || submitting}
         className="w-full"
       >
         Create Account

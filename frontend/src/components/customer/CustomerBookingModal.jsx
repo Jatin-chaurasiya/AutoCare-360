@@ -159,7 +159,7 @@ const CustomerBookingModal = ({
     }
 
     toast.success(
-      "Booking created. Cash payment is pending."
+      `Booking ${booking.bookingCode || ""} created! Cash payment is pending and a confirmation email has been sent.`
     );
 
     onClose();
@@ -227,7 +227,7 @@ const CustomerBookingModal = ({
         }
 
         toast.success(
-          "Payment successful! Booking created successfully."
+          `Payment successful for ${booking.bookingCode || "your booking"}! A confirmation email has been sent.`
         );
 
         onClose();
@@ -275,6 +275,10 @@ const CustomerBookingModal = ({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (isProcessing) {
+      return;
+    }
 
     if (!validateForm()) {
       return;

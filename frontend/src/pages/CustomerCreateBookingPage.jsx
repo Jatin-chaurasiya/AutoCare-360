@@ -87,6 +87,7 @@ const CustomerCreateBookingPage = () => {
   } = useCustomerPayment();
 
   const [processingPayment, setProcessingPayment] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
 
   useEffect(() => {
     getPublicServices();
@@ -159,10 +160,16 @@ const CustomerCreateBookingPage = () => {
       return false;
     }
 
-    toast.success("Booking created. Cash payment is pending.");
-
-    navigate("/customer/bookings", {
-      replace: true,
+    toast.success("Booking created! Confirmation email sent.");
+    setConfirmation({
+      bookingCode: booking.bookingCode || `#${booking.id}`,
+      bookingStatus: booking.status || "PENDING",
+      paymentMethod: payment.paymentMethod || "CASH",
+      paymentStatus: payment.paymentStatus || "UNPAID",
+      serviceName: booking.serviceName,
+      vehicleName: booking.vehicleName,
+      bookingDate: booking.bookingDate,
+      bookingTime: booking.bookingTime,
     });
 
     return true;
@@ -208,10 +215,17 @@ const CustomerCreateBookingPage = () => {
           return;
         }
 
-        toast.success("Payment successful! Booking created successfully.");
-
-        navigate("/customer/bookings", {
-          replace: true,
+        toast.success("Payment successful! Confirmation email sent.");
+        setProcessingPayment(false);
+        setConfirmation({
+          bookingCode: booking.bookingCode || `#${booking.id}`,
+          bookingStatus: booking.status || "PENDING",
+          paymentMethod: verification.paymentMethod || "ONLINE",
+          paymentStatus: verification.paymentStatus || "PAID",
+          serviceName: booking.serviceName,
+          vehicleName: booking.vehicleName,
+          bookingDate: booking.bookingDate,
+          bookingTime: booking.bookingTime,
         });
       },
 
@@ -243,6 +257,10 @@ const CustomerCreateBookingPage = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (isProcessing) {
+      return;
+    }
 
     if (!validateForm()) {
       return;
@@ -300,6 +318,43 @@ const CustomerCreateBookingPage = () => {
         </div>
       )}
 
+      {confirmation ? (
+        <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm dark:border-emerald-500/30 dark:bg-slate-900">
+          <h2 className="text-xl font-bold text-emerald-700 dark:text-emerald-400">
+            Booking Confirmed!
+          </h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Your booking is currently awaiting Admin approval and mechanic assignment. A confirmation email has been sent to your registered email.
+          </p>
+          <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2 dark:border-slate-700 dark:bg-slate-800/60">
+            <div><span className="text-slate-500 dark:text-slate-400">Booking ID:</span> <strong className="text-slate-900 dark:text-white">{confirmation.bookingCode}</strong></div>
+            <div><span className="text-slate-500 dark:text-slate-400">Booking Status:</span> <strong className="text-slate-900 dark:text-white">{confirmation.bookingStatus}</strong></div>
+            <div><span className="text-slate-500 dark:text-slate-400">Payment Method:</span> <strong className="text-slate-900 dark:text-white">{confirmation.paymentMethod}</strong></div>
+            <div><span className="text-slate-500 dark:text-slate-400">Payment Status:</span> <strong className="text-slate-900 dark:text-white">{confirmation.paymentStatus}</strong></div>
+            <div><span className="text-slate-500 dark:text-slate-400">Service:</span> <strong className="text-slate-900 dark:text-white">{confirmation.serviceName}</strong></div>
+            <div><span className="text-slate-500 dark:text-slate-400">Appointment:</span> <strong className="text-slate-900 dark:text-white">{confirmation.bookingDate} {confirmation.bookingTime}</strong></div>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => navigate("/customer/bookings", { replace: true })}
+              className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+            >
+              View My Bookings
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmation(null);
+                resetCreateForm();
+              }}
+              className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Book Another Service
+            </button>
+          </div>
+        </div>
+      ) : (
       <form
         onSubmit={handleSubmit}
         className="
@@ -706,6 +761,7 @@ const CustomerCreateBookingPage = () => {
                     : "Create Booking"}
         </button>
       </form>
+      )}
     </div>
   );
 };

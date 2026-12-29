@@ -100,8 +100,11 @@ const bookingApi = {
   // ADMIN USE
   // ==========================================
 
-  createBooking: async (bookingData) => {
-    const response = await api.post(API_ENDPOINTS.BOOKINGS.BASE, bookingData);
+  createBooking: async (bookingData, idempotencyKey = null) => {
+    const headers = idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {};
+    const response = await api.post(API_ENDPOINTS.BOOKINGS.BASE, bookingData, {
+      headers,
+    });
 
     return response.data;
   },
@@ -160,10 +163,12 @@ const bookingApi = {
 
   // Create Booking
   // Logged-in Customer
-  createCustomerBooking: async (bookingData) => {
+  createCustomerBooking: async (bookingData, idempotencyKey = null) => {
+    const headers = idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {};
     const response = await api.post(
       API_ENDPOINTS.CUSTOMER_BOOKINGS.BASE,
       bookingData,
+      { headers },
     );
 
     return response.data;
