@@ -6,11 +6,13 @@ import com.instantmechanic.dto.auth.RegisterRequest;
 import com.instantmechanic.entity.Customer;
 import com.instantmechanic.entity.User;
 import com.instantmechanic.enums.Role;
+import com.instantmechanic.event.RegistrationSuccessEvent;
 import com.instantmechanic.exception.BadRequestException;
 import com.instantmechanic.repository.CustomerRepository;
 import com.instantmechanic.repository.UserRepository;
 import com.instantmechanic.security.JwtService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -28,12 +30,10 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final ApplicationEventPublisher eventPublisher;
 
 
-    // =========================================================
     // REGISTER CUSTOMER
-    // =========================================================
-
     @Transactional
     public AuthResponse register(RegisterRequest request) {
 
@@ -44,12 +44,7 @@ public class AuthService {
                     "Email already registered"
             );
         }
-
-
-        // =====================================================
         // 1. Create User
-        // =====================================================
-
         User user = new User();
 
         user.setName(request.getName());
@@ -68,10 +63,7 @@ public class AuthService {
                 userRepository.save(user);
 
 
-        // =====================================================
         // 2. Create Customer
-        // =====================================================
-
         Customer customer = new Customer();
 
         customer.setName(request.getName());
@@ -80,11 +72,7 @@ public class AuthService {
         customer.setAddress(request.getAddress());
 
         customerRepository.save(customer);
-
-
-        // =====================================================
         // 3. Create UserDetails
-        // =====================================================
 
         UserDetails userDetails =
                 org.springframework.security.core.userdetails.User
@@ -94,20 +82,19 @@ public class AuthService {
                                 savedUser.getRole().name()
                         )
                         .build();
-
-
-        // =====================================================
         // 4. Generate JWT
-        // =====================================================
-
         String token =
                 jwtService.generateToken(userDetails);
 
+        // 5. Publish registration event (email sent AFTER_COMMIT)
+        eventPublisher.publishEvent(
+                new RegistrationSuccessEvent(
+                        savedUser.getName(),
+                        savedUser.getEmail()
+                )
+        );
 
-        // =====================================================
-        // 5. Return Response
-        // =====================================================
-
+        // 6. Return Response
         return new AuthResponse(
                 token,
                 savedUser.getName(),
@@ -115,14 +102,18 @@ public class AuthService {
                 savedUser.getRole()
         );
     }
-
-
-    // =========================================================
     // LOGIN
-    // =========================================================
-
     public AuthResponse login(LoginRequest request) {
 
+        // 1. Check whether user exists
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() ->
+                        new BadRequestException(
+                                "User does not exist. Please register first."
+                        )
+                );
+
+        // 2. Authenticate email + password
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(),
@@ -130,31 +121,18 @@ public class AuthService {
                 )
         );
 
-
-        User user =
-                userRepository.findByEmail(
-                        request.getEmail()
-                ).orElseThrow(() ->
-                        new RuntimeException(
-                                "User not found"
-                        )
-                );
-
-
+        // 3. Create UserDetails
         UserDetails userDetails =
                 org.springframework.security.core.userdetails.User
                         .withUsername(user.getEmail())
                         .password(user.getPassword())
-                        .authorities(
-                                user.getRole().name()
-                        )
+                        .authorities(user.getRole().name())
                         .build();
 
+        // 4. Generate JWT
+        String token = jwtService.generateToken(userDetails);
 
-        String token =
-                jwtService.generateToken(userDetails);
-
-
+        // 5. Return response
         return new AuthResponse(
                 token,
                 user.getName(),

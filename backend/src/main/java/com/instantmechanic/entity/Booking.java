@@ -11,7 +11,15 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Entity
-@Table(name = "bookings")
+@Table(
+        name = "bookings",
+        indexes = {
+                @Index(name = "idx_booking_status", columnList = "status"),
+                @Index(name = "idx_booking_customer", columnList = "customer_id"),
+                @Index(name = "idx_booking_date", columnList = "booking_date"),
+                @Index(name = "idx_booking_mechanic", columnList = "mechanic_id")
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -79,6 +87,9 @@ public class Booking {
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;
+
+    @Version
+    private Long version;
 
     @PrePersist
     protected void onCreate() {

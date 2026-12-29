@@ -1,0 +1,10 @@
+package com.instantmechanic.event;
+
+import com.instantmechanic.dto.booking.BookingResponse;
+
+public record BookingCreatedEvent(
+        BookingResponse booking,
+        String paymentMethod,
+        String paymentStatus
+) {
+}

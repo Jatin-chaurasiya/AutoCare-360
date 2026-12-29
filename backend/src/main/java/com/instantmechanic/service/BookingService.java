@@ -4,14 +4,21 @@ import com.instantmechanic.dto.booking.*;
 
 import com.instantmechanic.entity.Booking;
 import com.instantmechanic.entity.Customer;
+import com.instantmechanic.entity.IdempotencyRecord;
 import com.instantmechanic.entity.Mechanic;
 import com.instantmechanic.entity.Vehicle;
 import com.instantmechanic.entity.Service;
+import com.instantmechanic.entity.Payment;
 
 import com.instantmechanic.enums.BookingCreatedBy;
 import com.instantmechanic.enums.BookingStatus;
+import com.instantmechanic.enums.MechanicStatus;
 
 import com.instantmechanic.enums.PaymentStatus;
+import com.instantmechanic.event.BookingApprovedEvent;
+import com.instantmechanic.event.BookingCompletedEvent;
+import com.instantmechanic.event.BookingCreatedEvent;
+import com.instantmechanic.event.BookingRejectedEvent;
 import com.instantmechanic.exception.BadRequestException;
 import com.instantmechanic.exception.ResourceNotFoundException;
 
@@ -19,13 +26,17 @@ import com.instantmechanic.repository.*;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
@@ -38,6 +49,8 @@ public class BookingService {
     private final MechanicRepository mechanicRepository;
     private final PaymentService paymentService;
     private final PaymentRepository paymentRepository;
+    private final IdempotencyRecordRepository idempotencyRecordRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public BookingPageResponse getBookings(
@@ -285,7 +298,7 @@ public class BookingService {
     ) {
 
         Booking booking =
-                bookingRepository.findById(id)
+                bookingRepository.findByIdForUpdate(id)
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "Booking not found with id: "
@@ -303,10 +316,35 @@ public class BookingService {
 
         booking.setStatus(newStatus);
 
+        if ((newStatus == BookingStatus.COMPLETED || newStatus == BookingStatus.CANCELLED)
+                && booking.getMechanic() != null) {
+            Mechanic mechanic = mechanicRepository.findByIdForUpdate(booking.getMechanic().getId())
+                    .orElse(booking.getMechanic());
+            if (mechanic.getStatus() == MechanicStatus.BUSY
+                    || mechanic.getStatus() == MechanicStatus.ON_THE_WAY) {
+                mechanic.setStatus(MechanicStatus.AVAILABLE);
+                mechanicRepository.save(mechanic);
+            }
+        }
+
         Booking updatedBooking =
                 bookingRepository.save(booking);
 
-        return entityToDto(updatedBooking);
+        BookingResponse response = entityToDto(updatedBooking);
+
+        if (currentStatus != newStatus) {
+            Payment payment = paymentRepository.findByBookingId(updatedBooking.getId()).orElse(null);
+            String paymentMethod = payment != null ? payment.getPaymentMethod().name() : "Not Selected";
+            String paymentStatus = payment != null ? payment.getPaymentStatus().name() : "PENDING";
+
+            if (newStatus == BookingStatus.ASSIGNED) {
+                eventPublisher.publishEvent(new BookingApprovedEvent(response, paymentMethod, paymentStatus));
+            } else if (newStatus == BookingStatus.COMPLETED) {
+                eventPublisher.publishEvent(new BookingCompletedEvent(response, paymentStatus, LocalDateTime.now()));
+            }
+        }
+
+        return response;
     }
     // Get Pending Assignment Bookings
 
@@ -390,7 +428,7 @@ public class BookingService {
         }
 
         // Paid bookings cannot be deleted
-        com.instantmechanic.entity.payment.Payment payment =
+        Payment payment =
                 paymentRepository.findByBookingId(id)
                         .orElse(null);
 
@@ -451,6 +489,28 @@ public class BookingService {
     public BookingResponse createBooking(
             CreateBookingRequest request
     ) {
+        return createBooking(request, null);
+    }
+
+    @Transactional
+    public BookingResponse createBooking(
+            CreateBookingRequest request,
+            String idempotencyKey
+    ) {
+
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            Optional<IdempotencyRecord> existing =
+                    idempotencyRecordRepository.findByIdempotencyKeyAndScopeAndOwnerEmail(
+                            idempotencyKey.trim(),
+                            "ADMIN_BOOKING",
+                            "ADMIN"
+                    );
+            if (existing.isPresent()) {
+                return bookingRepository.findById(existing.get().getResourceId())
+                        .map(this::entityToDto)
+                        .orElseThrow(() -> new ResourceNotFoundException("Cached booking no longer exists"));
+            }
+        }
 
         // Customer
         Customer customer =
@@ -494,13 +554,13 @@ public class BookingService {
                         )
                 );
 
-        // Mechanic is optional
+        // Mechanic is optional — lock row if provided
         Mechanic mechanic = null;
 
         if (request.getMechanicId() != null) {
 
             mechanic =
-                    mechanicRepository.findById(
+                    mechanicRepository.findByIdForUpdate(
                             request.getMechanicId()
                     ).orElseThrow(() ->
                             new ResourceNotFoundException(
@@ -508,6 +568,12 @@ public class BookingService {
                                             + request.getMechanicId()
                             )
                     );
+
+            if (mechanic.getStatus() != MechanicStatus.AVAILABLE) {
+                throw new BadRequestException("Mechanic is not available");
+            }
+            mechanic.setStatus(MechanicStatus.BUSY);
+            mechanicRepository.save(mechanic);
         }
 
         // Determine booking status
@@ -556,7 +622,25 @@ public class BookingService {
                 savedBooking.getId()
         );
 
-        return entityToDto(savedBooking);
+        BookingResponse response = entityToDto(savedBooking);
+
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            idempotencyRecordRepository.save(
+                    IdempotencyRecord.builder()
+                            .idempotencyKey(idempotencyKey.trim())
+                            .scope("ADMIN_BOOKING")
+                            .ownerEmail("ADMIN")
+                            .resourceId(savedBooking.getId())
+                            .responsePayload(savedBooking.getBookingCode())
+                            .build()
+            );
+        }
+
+        eventPublisher.publishEvent(
+                new BookingCreatedEvent(response, "CASH", PaymentStatus.UNPAID.name())
+        );
+
+        return response;
     }
     // Assign Mechanic to Booking
     @Transactional
@@ -565,9 +649,9 @@ public class BookingService {
             AssignMechanicRequest request
     ) {
 
-        // Find booking
+        // Lock booking to prevent concurrent approve/reject race
         Booking booking =
-                bookingRepository.findById(bookingId)
+                bookingRepository.findByIdForUpdate(bookingId)
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "Booking not found with id: "
@@ -583,9 +667,9 @@ public class BookingService {
             );
         }
 
-        // Find mechanic
+        // Lock mechanic to prevent double assignment across concurrent bookings
         Mechanic mechanic =
-                mechanicRepository.findById(
+                mechanicRepository.findByIdForUpdate(
                         request.getMechanicId()
                 ).orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -596,7 +680,7 @@ public class BookingService {
 
         // Mechanic must be AVAILABLE
         if (mechanic.getStatus()
-                != com.instantmechanic.enums.MechanicStatus.AVAILABLE) {
+                != MechanicStatus.AVAILABLE) {
 
             throw new BadRequestException(
                     "Mechanic is not available"
@@ -613,20 +697,50 @@ public class BookingService {
 
         // Mechanic becomes BUSY
         mechanic.setStatus(
-                com.instantmechanic.enums.MechanicStatus.BUSY
+                MechanicStatus.BUSY
         );
 
         // Save
         bookingRepository.save(booking);
         mechanicRepository.save(mechanic);
 
-        return entityToDto(booking);
+        BookingResponse response = entityToDto(booking);
+
+        Payment payment = paymentRepository.findByBookingId(booking.getId()).orElse(null);
+        String paymentMethod = payment != null ? payment.getPaymentMethod().name() : "Not Selected";
+        String paymentStatus = payment != null ? payment.getPaymentStatus().name() : "PENDING";
+        eventPublisher.publishEvent(new BookingApprovedEvent(response, paymentMethod, paymentStatus));
+
+        return response;
     }
     @Transactional
     public BookingResponse createCustomerBooking(
             String customerEmail,
             CreateCustomerBookingRequest request
     ) {
+        return createCustomerBooking(customerEmail, request, null);
+    }
+
+    @Transactional
+    public BookingResponse createCustomerBooking(
+            String customerEmail,
+            CreateCustomerBookingRequest request,
+            String idempotencyKey
+    ) {
+
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            Optional<IdempotencyRecord> existing =
+                    idempotencyRecordRepository.findByIdempotencyKeyAndScopeAndOwnerEmail(
+                            idempotencyKey.trim(),
+                            "CUSTOMER_BOOKING",
+                            customerEmail.toLowerCase()
+                    );
+            if (existing.isPresent()) {
+                return bookingRepository.findById(existing.get().getResourceId())
+                        .map(this::entityToDto)
+                        .orElseThrow(() -> new ResourceNotFoundException("Cached booking no longer exists"));
+            }
+        }
 
         // Customer from JWT email
         Customer customer =
@@ -718,7 +832,25 @@ public class BookingService {
         Booking savedBooking =
                 bookingRepository.save(booking);
 
-        return entityToDto(savedBooking);
+        BookingResponse response = entityToDto(savedBooking);
+
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            idempotencyRecordRepository.save(
+                    IdempotencyRecord.builder()
+                            .idempotencyKey(idempotencyKey.trim())
+                            .scope("CUSTOMER_BOOKING")
+                            .ownerEmail(customerEmail.toLowerCase())
+                            .resourceId(savedBooking.getId())
+                            .responsePayload(savedBooking.getBookingCode())
+                            .build()
+            );
+        }
+
+        eventPublisher.publishEvent(
+                new BookingCreatedEvent(response, "To be selected", "PENDING")
+        );
+
+        return response;
     }
     @Transactional(readOnly = true)
     public BookingPageResponse getCustomerBookings(
@@ -827,8 +959,12 @@ public class BookingService {
             String reason
     ) {
 
+        if (reason == null || reason.trim().isEmpty()) {
+            throw new BadRequestException("Rejection reason is required");
+        }
+
         Booking booking =
-                bookingRepository.findById(bookingId)
+                bookingRepository.findByIdForUpdate(bookingId)
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "Booking not found with id: "
@@ -853,7 +989,10 @@ public class BookingService {
         Booking savedBooking =
                 bookingRepository.save(booking);
 
-        return entityToDto(savedBooking);
+        BookingResponse response = entityToDto(savedBooking);
+        eventPublisher.publishEvent(new BookingRejectedEvent(response));
+
+        return response;
     }
     // Entity → DTO
     private BookingResponse entityToDto(
@@ -911,6 +1050,8 @@ public class BookingService {
     private String generateBookingCode() {
 
         return "BK"
-                + System.currentTimeMillis();
+                + System.currentTimeMillis()
+                + "-"
+                + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
     }
 }

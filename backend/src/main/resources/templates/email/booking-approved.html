@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8" /><title>Booking Approved - AutoCare 360</title></head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;color:#1e293b;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px;">
+  <tr><td align="center">
+    <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;">
+      <tr><td style="background:#065f46;padding:22px 28px;color:#ffffff;">
+        <h1 style="margin:0;font-size:22px;">AutoCare 360</h1>
+        <p style="margin:4px 0 0;font-size:13px;color:#a7f3d0;">Booking Approved</p>
+      </td></tr>
+      <tr><td style="padding:28px;">
+        <h2 style="margin:0 0 10px;font-size:18px;">Great news, <span th:text="${customerName}">Customer</span>!</h2>
+        <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">
+          Your service booking has been approved and updated to <strong th:text="${status}">ASSIGNED</strong>.
+        </p>
+        <table width="100%" cellspacing="0" cellpadding="8" style="border-collapse:collapse;font-size:13px;border:1px solid #e2e8f0;">
+          <tr style="background:#f8fafc;"><td style="font-weight:700;width:42%;border-bottom:1px solid #e2e8f0;">Booking Code</td><td style="border-bottom:1px solid #e2e8f0;" th:text="${bookingCode}">BK123</td></tr>
+          <tr><td style="font-weight:700;border-bottom:1px solid #e2e8f0;">Vehicle</td><td style="border-bottom:1px solid #e2e8f0;"><span th:text="${vehicleName}">Model</span> (<span th:text="${vehicleNumber}">NUM</span>)</td></tr>
+          <tr style="background:#f8fafc;"><td style="font-weight:700;border-bottom:1px solid #e2e8f0;">Service</td><td style="border-bottom:1px solid #e2e8f0;" th:text="${serviceName}">Service</td></tr>
+          <tr><td style="font-weight:700;border-bottom:1px solid #e2e8f0;">Appointment</td><td style="border-bottom:1px solid #e2e8f0;"><span th:text="${bookingDate}">2026-01-01</span> at <span th:text="${bookingTime}">10:00</span></td></tr>
+          <tr th:if="${mechanicName != null}" style="background:#f8fafc;"><td style="font-weight:700;border-bottom:1px solid #e2e8f0;">Assigned Mechanic</td><td style="border-bottom:1px solid #e2e8f0;" th:text="${mechanicName}">Mechanic</td></tr>
+          <tr><td style="font-weight:700;border-bottom:1px solid #e2e8f0;">Amount</td><td style="border-bottom:1px solid #e2e8f0;">&#8377;<span th:text="${amount}">0.00</span></td></tr>
+          <tr style="background:#f8fafc;"><td style="font-weight:700;">Payment</td><td><span th:text="${paymentMethod}">CASH</span> (<span th:text="${paymentStatus}">UNPAID</span>)</td></tr>
+        </table>
+      </td></tr>
+      <tr><td style="background:#f8fafc;padding:14px 28px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">
+        &copy; AutoCare 360 — Instant Mechanic Service Platform
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

@@ -3,7 +3,6 @@ package com.instantmechanic.controller;
 import com.instantmechanic.dto.booking.BookingPageResponse;
 import com.instantmechanic.dto.booking.BookingResponse;
 import com.instantmechanic.dto.booking.CreateCustomerBookingRequest;
-import com.instantmechanic.dto.booking.RejectBookingRequest;
 import com.instantmechanic.service.BookingService;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -29,6 +28,9 @@ public class CustomerBookingController {
             @Valid @RequestBody
             CreateCustomerBookingRequest request,
 
+            @RequestHeader(value = "Idempotency-Key", required = false)
+            String idempotencyKey,
+
             Authentication authentication
     ) {
 
@@ -38,7 +40,8 @@ public class CustomerBookingController {
         return ResponseEntity.ok(
                 bookingService.createCustomerBooking(
                         customerEmail,
-                        request
+                        request,
+                        idempotencyKey
                 )
         );
     }

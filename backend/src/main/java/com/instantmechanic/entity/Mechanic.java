@@ -5,7 +5,12 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "mechanics")
+@Table(
+        name = "mechanics",
+        indexes = {
+                @Index(name = "idx_mechanic_status", columnList = "status")
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -31,4 +36,7 @@ public class Mechanic {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private MechanicStatus status;
+
+    @Version
+    private Long version;
 }

@@ -1,4 +1,4 @@
-package com.instantmechanic.entity.payment;
+package com.instantmechanic.entity;
 
 import com.instantmechanic.entity.Booking;
 import com.instantmechanic.enums.PaymentMethod;
@@ -17,6 +17,10 @@ import java.time.LocalDateTime;
                         name = "uk_payment_booking",
                         columnNames = "booking_id"
                 )
+        },
+        indexes = {
+                @Index(name = "idx_payment_razorpay_order", columnList = "razorpay_order_id"),
+                @Index(name = "idx_payment_method_status", columnList = "payment_method, payment_status")
         }
 )
 @Getter
@@ -65,6 +69,9 @@ public class Payment {
 
     @Column(nullable = false)
     private LocalDateTime updatedAt;
+
+    @Version
+    private Long version;
 
     @PrePersist
     protected void onCreate() {

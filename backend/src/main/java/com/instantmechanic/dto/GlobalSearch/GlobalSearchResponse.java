@@ -1,6 +1,5 @@
 package com.instantmechanic.dto.GlobalSearch;
 
-import com.instantmechanic.dto.GlobalSearch.GlobalSearchItem;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

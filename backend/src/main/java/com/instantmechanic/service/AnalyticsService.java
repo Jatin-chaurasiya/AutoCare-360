@@ -3,7 +3,6 @@ package com.instantmechanic.service;
 import com.instantmechanic.dto.analytics.AnalyticsResponse;
 import com.instantmechanic.dto.analytics.BookingTrendResponse;
 import com.instantmechanic.dto.analytics.RevenueTrendResponse;
-import com.instantmechanic.entity.Booking;
 import com.instantmechanic.enums.BookingStatus;
 import com.instantmechanic.repository.BookingRepository;
 import lombok.RequiredArgsConstructor;

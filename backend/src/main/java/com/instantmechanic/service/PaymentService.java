@@ -4,9 +4,10 @@ import com.instantmechanic.config.RazorpayConfig;
 import com.instantmechanic.dto.booking.UnpaidBookingResponse;
 import com.instantmechanic.dto.payment.*;
 import com.instantmechanic.entity.Booking;
-import com.instantmechanic.entity.payment.Payment;
+import com.instantmechanic.entity.Payment;
 import com.instantmechanic.enums.PaymentMethod;
 import com.instantmechanic.enums.PaymentStatus;
+import com.instantmechanic.event.PaymentConfirmedEvent;
 import com.instantmechanic.exception.BadRequestException;
 import com.instantmechanic.exception.ResourceNotFoundException;
 import com.instantmechanic.repository.BookingRepository;
@@ -16,6 +17,7 @@ import com.razorpay.RazorpayClient;
 import com.razorpay.Utils;
 import lombok.RequiredArgsConstructor;
 import org.json.JSONObject;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -32,6 +34,7 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final BookingRepository bookingRepository;
     private final RazorpayConfig razorpayConfig;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public PaymentResponse createCashPayment(
@@ -39,8 +42,8 @@ public class PaymentService {
             String customerEmail
     ) {
 
-        // Find booking
-        Booking booking = bookingRepository.findById(
+        // Lock booking row to prevent concurrent duplicate payment creation
+        Booking booking = bookingRepository.findByIdForUpdate(
                 request.getBookingId()
         ).orElseThrow(() ->
                 new ResourceNotFoundException(
@@ -87,7 +90,7 @@ public class PaymentService {
             String customerEmail
     ) {
 
-        Booking booking = bookingRepository.findById(
+        Booking booking = bookingRepository.findByIdForUpdate(
                 request.getBookingId()
         ).orElseThrow(() ->
                 new ResourceNotFoundException(
@@ -190,9 +193,9 @@ public class PaymentService {
             String customerEmail
     ) {
 
-        // Find payment using Razorpay Order ID
+        // Lock payment row using Razorpay Order ID to prevent concurrent verification
         Payment payment = paymentRepository
-                .findByRazorpayOrderId(request.getRazorpayOrderId())
+                .findByRazorpayOrderIdForUpdate(request.getRazorpayOrderId())
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Payment not found for Razorpay Order ID: "
@@ -291,6 +294,8 @@ public class PaymentService {
             Payment savedPayment =
                     paymentRepository.save(payment);
 
+            publishPaymentConfirmedEvent(savedPayment);
+
             return entityToDto(savedPayment);
 
         } catch (BadRequestException e) {
@@ -342,7 +347,7 @@ public class PaymentService {
 
         Payment payment =
                 paymentRepository
-                        .findByBookingId(bookingId)
+                        .findByBookingIdForUpdate(bookingId)
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "Payment not found for booking: "
@@ -377,13 +382,15 @@ public class PaymentService {
         Payment savedPayment =
                 paymentRepository.save(payment);
 
+        publishPaymentConfirmedEvent(savedPayment);
+
         return entityToDto(savedPayment);
     }
     @Transactional
     public PaymentResponse createAdminCashPayment(Long bookingId) {
 
         Booking booking =
-                bookingRepository.findById(bookingId)
+                bookingRepository.findByIdForUpdate(bookingId)
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "Booking not found with id: " + bookingId
@@ -407,6 +414,23 @@ public class PaymentService {
                 paymentRepository.save(payment);
 
         return entityToDto(savedPayment);
+    }
+
+    private void publishPaymentConfirmedEvent(Payment payment) {
+        Booking booking = payment.getBooking();
+        eventPublisher.publishEvent(new PaymentConfirmedEvent(
+                booking.getCustomer().getName(),
+                booking.getCustomer().getEmail(),
+                booking.getBookingCode(),
+                booking.getVehicle().getVehicleModel(),
+                booking.getVehicle().getVehicleNumber(),
+                booking.getService().getServiceName(),
+                payment.getAmount(),
+                payment.getPaymentMethod().name(),
+                payment.getPaymentStatus().name(),
+                payment.getRazorpayPaymentId(),
+                payment.getPaidAt()
+        ));
     }
 
     private PaymentResponse entityToDto(Payment payment) {
