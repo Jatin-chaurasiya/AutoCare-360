@@ -1,6 +1,5 @@
 package com.instantmechanic.entity;
 
-import com.instantmechanic.entity.Booking;
 import com.instantmechanic.enums.PaymentMethod;
 import com.instantmechanic.enums.PaymentStatus;
 import jakarta.persistence.*;

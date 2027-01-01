@@ -74,6 +74,24 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(SlotUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleSlotUnavailable(
+            SlotUnavailableException ex,
+            HttpServletRequest request
+    ) {
+
+        ApiErrorResponse error = ApiErrorResponse.builder()
+                .status(HttpStatus.CONFLICT.value())
+                .message(ex.getMessage())
+                .path(request.getRequestURI())
+                .timestamp(LocalDateTime.now())
+                .build();
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(error);
+    }
+
     @ExceptionHandler({
             OptimisticLockingFailureException.class,
             OptimisticLockException.class,

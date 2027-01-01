@@ -17,7 +17,8 @@ import java.time.LocalTime;
                 @Index(name = "idx_booking_status", columnList = "status"),
                 @Index(name = "idx_booking_customer", columnList = "customer_id"),
                 @Index(name = "idx_booking_date", columnList = "booking_date"),
-                @Index(name = "idx_booking_mechanic", columnList = "mechanic_id")
+                @Index(name = "idx_booking_mechanic", columnList = "mechanic_id"),
+                @Index(name = "idx_booking_slot", columnList = "slot_id")
         }
 )
 @Getter
@@ -63,6 +64,13 @@ public class Booking {
             foreignKey = @ForeignKey(name = "fk_booking_mechanic")
     )
     private Mechanic mechanic;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "slot_id",
+            foreignKey = @ForeignKey(name = "fk_booking_slot")
+    )
+    private BookingSlot slot;
 
     @Column(nullable = false)
     private LocalDate bookingDate;

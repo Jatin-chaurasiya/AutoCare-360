@@ -40,4 +40,6 @@ public class BookingResponse {
     private LocalDate bookingDate;
 
     private LocalTime bookingTime;
+
+    private Long slotId;
 }

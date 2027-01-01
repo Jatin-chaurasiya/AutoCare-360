@@ -27,6 +27,9 @@ public class CreateBookingRequest {
     // Optional
     private Long mechanicId;
 
+    // Optional explicit slot ID
+    private Long slotId;
+
     @NotNull(message = "Booking date is required")
     private LocalDate bookingDate;
 

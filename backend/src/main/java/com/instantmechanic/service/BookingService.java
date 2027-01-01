@@ -3,6 +3,7 @@ package com.instantmechanic.service;
 import com.instantmechanic.dto.booking.*;
 
 import com.instantmechanic.entity.Booking;
+import com.instantmechanic.entity.BookingSlot;
 import com.instantmechanic.entity.Customer;
 import com.instantmechanic.entity.IdempotencyRecord;
 import com.instantmechanic.entity.Mechanic;
@@ -21,6 +22,7 @@ import com.instantmechanic.event.BookingCreatedEvent;
 import com.instantmechanic.event.BookingRejectedEvent;
 import com.instantmechanic.exception.BadRequestException;
 import com.instantmechanic.exception.ResourceNotFoundException;
+import com.instantmechanic.exception.SlotUnavailableException;
 
 import com.instantmechanic.repository.*;
 
@@ -33,7 +35,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,6 +54,8 @@ public class BookingService {
     private final PaymentService paymentService;
     private final PaymentRepository paymentRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
+    private final BookingSlotRepository bookingSlotRepository;
+    private final BookingSlotService bookingSlotService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
@@ -327,6 +333,10 @@ public class BookingService {
             }
         }
 
+        if (newStatus == BookingStatus.CANCELLED && currentStatus != BookingStatus.CANCELLED) {
+            releaseSlotCapacity(booking);
+        }
+
         Booking updatedBooking =
                 bookingRepository.save(booking);
 
@@ -438,6 +448,10 @@ public class BookingService {
             throw new BadRequestException(
                     "Paid booking cannot be deleted. Refund is required first."
             );
+        }
+
+        if (status == BookingStatus.PENDING) {
+            releaseSlotCapacity(booking);
         }
 
         bookingRepository.delete(booking);
@@ -576,6 +590,13 @@ public class BookingService {
             mechanicRepository.save(mechanic);
         }
 
+        // Lock and reserve slot
+        BookingSlot slot = lockAndReserveSlot(
+                request.getSlotId(),
+                request.getBookingDate(),
+                request.getBookingTime()
+        );
+
         // Determine booking status
         BookingStatus status =
                 mechanic != null
@@ -593,6 +614,7 @@ public class BookingService {
         booking.setVehicle(vehicle);
         booking.setService(service);
         booking.setMechanic(mechanic);
+        booking.setSlot(slot);
 
         booking.setBookingDate(
                 request.getBookingDate()
@@ -791,6 +813,13 @@ public class BookingService {
             );
         }
 
+        // Lock and reserve appointment slot (PESSIMISTIC_WRITE)
+        BookingSlot slot = lockAndReserveSlot(
+                request.getSlotId(),
+                request.getBookingDate(),
+                request.getBookingTime()
+        );
+
         // Create Customer Booking
         Booking booking = new Booking();
 
@@ -801,6 +830,7 @@ public class BookingService {
         booking.setCustomer(customer);
         booking.setVehicle(vehicle);
         booking.setService(service);
+        booking.setSlot(slot);
 
         // Customer booking has no mechanic initially
         booking.setMechanic(null);
@@ -986,6 +1016,8 @@ public class BookingService {
         // Change booking status
         booking.setStatus(BookingStatus.REJECTED);
 
+        releaseSlotCapacity(booking);
+
         Booking savedBooking =
                 bookingRepository.save(booking);
 
@@ -1045,7 +1077,71 @@ public class BookingService {
                 .rejectionReason(
                         booking.getRejectionReason()
                 )
+                .slotId(
+                        booking.getSlot() != null
+                                ? booking.getSlot().getId()
+                                : null
+                )
                 .build();
+    }
+
+    private BookingSlot lockAndReserveSlot(
+            Long slotId,
+            LocalDate bookingDate,
+            LocalTime bookingTime
+    ) {
+        BookingSlot slot;
+
+        if (slotId != null) {
+            slot = bookingSlotRepository.findByIdForUpdate(slotId)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Booking slot not found with id: " + slotId
+                            )
+                    );
+
+            if ((bookingDate != null && !slot.getSlotDate().equals(bookingDate))
+                    || (bookingTime != null && !slot.getStartTime().equals(bookingTime))) {
+                throw new BadRequestException(
+                        "Selected slot does not match the requested booking date and time"
+                );
+            }
+        } else {
+            // Check without locking first to avoid InnoDB gap-lock deadlock with REQUIRES_NEW
+            if (bookingSlotRepository.findBySlotDateAndStartTime(bookingDate, bookingTime).isEmpty()) {
+                bookingSlotService.ensureSlotExists(bookingDate, bookingTime);
+            }
+
+            slot = bookingSlotRepository.findBySlotDateAndStartTimeForUpdate(
+                            bookingDate,
+                            bookingTime
+                    )
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Booking slot not found for date " + bookingDate + " and time " + bookingTime
+                            )
+                    );
+        }
+
+        if (!slot.hasAvailableCapacity()) {
+            throw new SlotUnavailableException(
+                    "Selected appointment slot is unavailable or already fully booked"
+            );
+        }
+
+        slot.incrementBookedCount();
+        return bookingSlotRepository.save(slot);
+    }
+
+    private void releaseSlotCapacity(Booking booking) {
+        if (booking.getSlot() == null) {
+            return;
+        }
+        bookingSlotRepository.findByIdForUpdate(booking.getSlot().getId())
+                .ifPresent(slot -> {
+                    slot.decrementBookedCount();
+                    bookingSlotRepository.save(slot);
+                });
     }
     private String generateBookingCode() {
 

@@ -56,5 +56,4 @@ public interface MechanicRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Mechanic m WHERE m.id = :id")
     Optional<Mechanic> findByIdForUpdate(@Param("id") Long id);
-
 }

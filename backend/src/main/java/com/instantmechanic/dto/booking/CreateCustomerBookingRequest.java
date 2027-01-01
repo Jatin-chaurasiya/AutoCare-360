@@ -26,4 +26,7 @@ public class CreateCustomerBookingRequest {
 
     @NotNull(message = "Booking time is required")
     private LocalTime bookingTime;
+
+    // Optional explicit slot ID; if omitted, resolved by (bookingDate, bookingTime)
+    private Long slotId;
 }
