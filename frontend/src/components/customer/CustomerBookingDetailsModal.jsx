@@ -188,6 +188,14 @@ const CustomerBookingDetailsModal = ({
                 label="Mechanic"
                 value={booking.mechanicName || "Not Assigned"}
               />
+
+              {booking.slotId && (
+                <DetailItem
+                  icon={<Hash size={18} />}
+                  label="Slot ID"
+                  value={`#${booking.slotId}`}
+                />
+              )}
             </div>
 
             {booking.status === "REJECTED" &&

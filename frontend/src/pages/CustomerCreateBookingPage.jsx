@@ -170,6 +170,10 @@ const CustomerCreateBookingPage = () => {
       vehicleName: booking.vehicleName,
       bookingDate: booking.bookingDate,
       bookingTime: booking.bookingTime,
+<<<<<<< ours
+=======
+      slotId: booking.slotId,
+>>>>>>> theirs
     });
 
     return true;
@@ -226,6 +230,10 @@ const CustomerCreateBookingPage = () => {
           vehicleName: booking.vehicleName,
           bookingDate: booking.bookingDate,
           bookingTime: booking.bookingTime,
+<<<<<<< ours
+=======
+          slotId: booking.slotId,
+>>>>>>> theirs
         });
       },
 
@@ -333,6 +341,12 @@ const CustomerCreateBookingPage = () => {
             <div><span className="text-slate-500 dark:text-slate-400">Payment Status:</span> <strong className="text-slate-900 dark:text-white">{confirmation.paymentStatus}</strong></div>
             <div><span className="text-slate-500 dark:text-slate-400">Service:</span> <strong className="text-slate-900 dark:text-white">{confirmation.serviceName}</strong></div>
             <div><span className="text-slate-500 dark:text-slate-400">Appointment:</span> <strong className="text-slate-900 dark:text-white">{confirmation.bookingDate} {confirmation.bookingTime}</strong></div>
+<<<<<<< ours
+=======
+            {confirmation.slotId && (
+              <div><span className="text-slate-500 dark:text-slate-400">Slot ID:</span> <strong className="text-slate-900 dark:text-white">#{confirmation.slotId}</strong></div>
+            )}
+>>>>>>> theirs
           </div>
           <div className="mt-6 flex flex-wrap gap-3">
             <button

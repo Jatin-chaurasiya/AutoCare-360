@@ -92,6 +92,7 @@ const useCustomerBooking = ({
 
     bookingDate,
     bookingTime,
+    slotId,
 
     submitting,
     submitError,
@@ -228,6 +229,7 @@ const useCustomerBooking = ({
   }, []);
 
   const setBookingDate = useCallback((date) => {
+    resetIdempotencyKey();
     dispatch({
       type: CUSTOMER_BOOKING_ACTIONS.SET_BOOKING_DATE,
       payload: date,
@@ -235,12 +237,24 @@ const useCustomerBooking = ({
   }, []);
 
   const setBookingTime = useCallback((time) => {
+    resetIdempotencyKey();
     dispatch({
       type: CUSTOMER_BOOKING_ACTIONS.SET_BOOKING_TIME,
       payload: time,
     });
   }, []);
 
+<<<<<<< ours
+=======
+  const setSlotId = useCallback((id) => {
+    resetIdempotencyKey();
+    dispatch({
+      type: CUSTOMER_BOOKING_ACTIONS.SET_SLOT_ID,
+      payload: id,
+    });
+  }, []);
+
+>>>>>>> theirs
   const idempotencyKeyRef = useRef(null);
 
   const getOrCreateIdempotencyKey = () => {
@@ -321,6 +335,7 @@ const useCustomerBooking = ({
         bookingDate,
         bookingTime:
           bookingTime.length === 5 ? `${bookingTime}:00` : bookingTime,
+        ...(slotId ? { slotId: Number(slotId) } : {}),
       };
 
       const idempotencyKey = getOrCreateIdempotencyKey();
@@ -339,11 +354,33 @@ const useCustomerBooking = ({
     } catch (error) {
       console.error("Unable to create booking:", error);
 
+<<<<<<< ours
       const message =
         error?.userMessage ||
         error?.response?.data?.message ||
         error?.message ||
         "Unable to create booking.";
+=======
+      const isConflict = error?.response?.status === 409;
+      const message = isConflict
+        ? "Sorry, this appointment slot has just been booked by another customer. Please select another available slot."
+        : error?.userMessage ||
+          error?.response?.data?.message ||
+          error?.message ||
+          "Unable to create booking.";
+
+      if (isConflict) {
+        resetIdempotencyKey();
+        dispatch({
+          type: CUSTOMER_BOOKING_ACTIONS.SET_SLOT_ID,
+          payload: null,
+        });
+        dispatch({
+          type: CUSTOMER_BOOKING_ACTIONS.SET_BOOKING_TIME,
+          payload: "",
+        });
+      }
+>>>>>>> theirs
 
       dispatch({
         type: CUSTOMER_BOOKING_ACTIONS.CREATE_ERROR,
@@ -354,7 +391,11 @@ const useCustomerBooking = ({
 
       return null;
     }
+<<<<<<< ours
   }, [submitting, selectedService, selectedVehicle, bookingDate, bookingTime]);
+=======
+  }, [submitting, selectedService, selectedVehicle, bookingDate, bookingTime, slotId]);
+>>>>>>> theirs
 
   const refresh = useCallback(() => {
     return loadBookings(currentPage);
@@ -412,6 +453,7 @@ const useCustomerBooking = ({
 
     bookingDate,
     bookingTime,
+    slotId,
 
     submitting,
     submitError,
@@ -431,6 +473,7 @@ const useCustomerBooking = ({
 
     setBookingDate,
     setBookingTime,
+    setSlotId,
 
     createCustomerBooking,
 

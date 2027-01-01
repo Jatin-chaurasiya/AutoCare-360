@@ -50,6 +50,15 @@ const getReadableErrorMessage = (error) => {
     case 404:
       return backendMessage || "The requested resource was not found.";
     case 409:
+<<<<<<< ours
+=======
+      if (
+        backendMessage &&
+        backendMessage.toLowerCase().includes("slot")
+      ) {
+        return "Sorry, this appointment slot has just been booked by another customer. Please select another available slot.";
+      }
+>>>>>>> theirs
       return (
         backendMessage ||
         "This record was updated by another request. Please refresh and try again."

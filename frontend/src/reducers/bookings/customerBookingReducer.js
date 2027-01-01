@@ -35,6 +35,7 @@ export const initialCustomerBookingState = {
 
   bookingDate: "",
   bookingTime: "",
+  slotId: null,
 
   submitting: false,
   submitError: "",
@@ -91,6 +92,7 @@ export const CUSTOMER_BOOKING_ACTIONS = {
 
   SET_BOOKING_DATE: "SET_BOOKING_DATE",
   SET_BOOKING_TIME: "SET_BOOKING_TIME",
+  SET_SLOT_ID: "SET_SLOT_ID",
 
   // ------------------------------------------
   // Create Booking Submit
@@ -304,6 +306,7 @@ const customerBookingReducer = (
 
         bookingDate:
           action.payload,
+        slotId: null,
       };
 
 
@@ -318,6 +321,15 @@ const customerBookingReducer = (
 
         bookingTime:
           action.payload,
+      };
+
+
+    case CUSTOMER_BOOKING_ACTIONS.SET_SLOT_ID:
+
+      return {
+        ...state,
+
+        slotId: action.payload,
       };
 
 
@@ -408,6 +420,7 @@ const customerBookingReducer = (
 
         bookingDate: "",
         bookingTime: "",
+        slotId: null,
 
         submitting: false,
         submitError: "",
